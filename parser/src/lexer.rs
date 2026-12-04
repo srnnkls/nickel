@@ -917,6 +917,13 @@ impl<'input> Lexer<'input> {
         let data = self.multistring_mode_data();
 
         let result = match token {
+            // A template's text is verbatim: its line endings stay as they are, lone carriage
+            // returns included.
+            MultiStringToken::Literal(_) | MultiStringToken::Error if data.template => {
+                Token::MultiStr(MultiStringToken::Literal(
+                    self.multistring_source()[span.clone()].to_owned(),
+                ))
+            }
             // If we encounter a `CandidateInterp` token with the right number of characters, this
             // is an interpolation sequence.
             //
@@ -1029,6 +1036,15 @@ impl<'input> Lexer<'input> {
         }
     }
 
+    fn multistring_source(&self) -> &'input str {
+        match self.lexer {
+            Some(ModalLexer::MultiString {
+                ref logos_lexer, ..
+            }) => logos_lexer.source(),
+            _ => panic!("lexer: multistring_source() called while not in multistring mode"),
+        }
+    }
+
     fn multistring_mode_data(&self) -> &MultiStrData {
         match self.lexer {
             Some(ModalLexer::MultiString { ref mode_data, .. }) => mode_data,
@@ -1138,10 +1154,5 @@ fn escape_unicode(code: &str) -> Option<char> {
 /// Normalize the line endings in `s` to only `\n` and, in debug mode, check
 /// for lone `\r` without an accompanying `\n`.
 pub fn normalize_line_endings(s: impl AsRef<str>) -> String {
-    let normalized = s.as_ref().replace("\r\n", "\n");
-    debug_assert!(
-        normalized.find('\r').is_none(),
-        "The lexer throws an error when it finds a lone carriage return"
-    );
-    normalized
+    s.as_ref().replace("\r\n", "\n")
 }

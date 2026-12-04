@@ -18,5 +18,8 @@ let template = import "imported/template.pkl" as 'Template in
 
   "%%%,
   (import "imported/template_static.txt" as 'Template) {} == "no holes\n",
+  (import "imported/template_scopes.pkl" as 'Template) { b = "outer", k = "outer", x = "X", Foo = String }
+  == "outer outer k,outer X\n",
+  (import "imported/template_crlf.pkl" as 'Template) { x = "x" } == "l1\r\nl2 x\r\n",
 ]
 |> std.test.assert_all

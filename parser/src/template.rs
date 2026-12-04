@@ -12,6 +12,7 @@ use crate::{
         Ast, AstAlloc, LetBinding, LetMetadata, Node, StringChunk,
         pattern::{Pattern, bindings::Bindings as _},
         primop::PrimOp,
+        record::FieldPathElem,
     },
     identifier::{Ident, LocIdent},
     position::TermPos,
@@ -35,7 +36,7 @@ pub fn mk_template<'ast>(
     // Each binding's value is outside the block's scope, so `values` names the argument even when
     // the template uses a value of that name.
     let values = LocIdent::new("values");
-    let bindings = names.into_iter().map(|name| LetBinding {
+    let bindings = names.iter().copied().map(|name| LetBinding {
         pattern: Pattern::any(name),
         metadata: LetMetadata::default(),
         value: Ast {
@@ -52,14 +53,17 @@ pub fn mk_template<'ast>(
         semantic_hash: Default::default(),
     });
 
+    let body = if names.is_empty() {
+        body.clone()
+    } else {
+        Ast {
+            node: alloc.let_block(bindings, body.clone(), false),
+            pos,
+        }
+    };
+
     Ast {
-        node: alloc.unary_fun(
-            Pattern::any(values),
-            Ast {
-                node: alloc.let_block(bindings, body.clone(), false),
-                pos,
-            },
-        ),
+        node: alloc.unary_fun(Pattern::any(values), body),
         pos,
     }
 }
@@ -76,8 +80,12 @@ where
                 note(*id, bound, free);
                 TraverseControl::Continue
             }
-            Node::Fun { args, .. } => {
-                TraverseControl::ContinueWithScope(with(bound, args.iter().flat_map(bindings)))
+            Node::Fun { args, body } => {
+                for arg in args.iter() {
+                    collect_free(arg, bound, free);
+                }
+                collect_free(*body, &with(bound, args.iter().flat_map(bindings)), free);
+                TraverseControl::SkipBranch
             }
             Node::Let {
                 bindings: lets,
@@ -94,19 +102,37 @@ where
                 TraverseControl::SkipBranch
             }
             Node::Record(record) => {
-                for include in record.includes {
-                    note(include.ident, bound, free);
-                }
                 let fields = record
                     .field_defs
                     .iter()
                     .filter_map(|def| def.path.first()?.try_as_ident())
                     .chain(record.includes.iter().map(|include| include.ident));
-                TraverseControl::ContinueWithScope(with(bound, fields.map(|id| id.ident())))
+                let inner = with(bound, fields.map(|id| id.ident()));
+                for include in record.includes {
+                    note(include.ident, bound, free);
+                    collect_free(&include.metadata.annotation, &inner, free);
+                }
+                for def in record.field_defs {
+                    for elem in def.path {
+                        if let FieldPathElem::Expr(name) = elem {
+                            collect_free(name, bound, free);
+                        }
+                    }
+                    collect_free(&def.metadata.annotation, &inner, free);
+                    if let Some(value) = &def.value {
+                        collect_free(value, &inner, free);
+                    }
+                }
+                TraverseControl::SkipBranch
             }
             Node::Match(data) => {
                 for branch in data.branches {
-                    collect_free(branch, &with(bound, bindings(&branch.pattern)), free);
+                    collect_free(&branch.pattern, bound, free);
+                    let inner = with(bound, bindings(&branch.pattern));
+                    if let Some(guard) = &branch.guard {
+                        collect_free(guard, &inner, free);
+                    }
+                    collect_free(&branch.body, &inner, free);
                 }
                 TraverseControl::SkipBranch
             }

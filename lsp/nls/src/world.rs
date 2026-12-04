@@ -11,7 +11,7 @@ use lsp_server::ResponseError;
 use lsp_types::{TextDocumentPositionParams, Url};
 
 use nickel_lang_core::{
-    ast::{Ast, Import, Node, pattern::bindings::Bindings as _, primop::PrimOp},
+    ast::{Ast, AstAlloc, Import, Node, pattern::bindings::Bindings as _, primop::PrimOp},
     cache::{
         AstImportResolver, CacheHub, ImportData, ImportTarget, InputFormat, SourceCache,
         SourcePath, normalize_path,
@@ -19,6 +19,7 @@ use nickel_lang_core::{
     error::{ImportErrorKind, IntoDiagnostics, ParseErrors},
     eval::{VirtualMachine, VmContext, cache::CacheImpl, value::NickelValue},
     files::FileId,
+    parser::{ErrorTolerantParser as _, TemplateParser, lexer::Lexer},
     position::{PosTable, RawPos, RawSpan, TermPos},
     traverse::TraverseAlloc,
     typ::TypeF,
@@ -1238,6 +1239,25 @@ impl AstImportResolver for WorldImportResolver<'_, '_> {
                         unreachable!()
                     }
                 }
+            }
+            InputFormat::Template => {
+                // A template isn't analysed yet: gather its parse errors only.
+                let alloc = AstAlloc::new();
+                let parse_errors = TemplateParser::new()
+                    .parse_strict(
+                        &alloc,
+                        file_id,
+                        Lexer::template(self.sources.files().source(file_id)),
+                    )
+                    .err()
+                    .unwrap_or_else(|| ParseErrors::new(vec![]));
+                self.new_imports
+                    .push(AnalysisTarget::Other(AltFormatErrors {
+                        file_id,
+                        parse_errors,
+                        format: InputFormat::Template,
+                    }));
+                Ok(None)
             }
             format => {
                 // Gather parsing errors to display in diagnostics. A fuller

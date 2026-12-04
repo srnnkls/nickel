@@ -2857,7 +2857,7 @@ mod ast_cache {
                 let imports: Vec<_> = imports
                     .iter()
                     .filter_map(|tgt| {
-                        if let InputFormat::Nickel = tgt.format {
+                        if tgt.format.is_nickel_syntax() {
                             Some(tgt.file_id)
                         } else {
                             None
