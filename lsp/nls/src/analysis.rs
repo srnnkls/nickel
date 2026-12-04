@@ -522,12 +522,23 @@ impl<'std> PackedAnalysis<'std> {
             file_id,
             |alloc| {
                 let source = sources.source(file_id);
-                let (ast, errors) = parser::grammar::TermParser::new().parse_fully_tolerant(
-                    alloc,
-                    file_id,
-                    Lexer::new(source),
-                    sources.files.source_span(file_id),
-                );
+                let span = sources.files.source_span(file_id);
+                let (ast, errors) = if sources.input_format(file_id) == Some(InputFormat::Template)
+                {
+                    parser::grammar::TemplateParser::new().parse_fully_tolerant(
+                        alloc,
+                        file_id,
+                        Lexer::template(source),
+                        span,
+                    )
+                } else {
+                    parser::grammar::TermParser::new().parse_fully_tolerant(
+                        alloc,
+                        file_id,
+                        Lexer::new(source),
+                        span,
+                    )
+                };
                 parse_errors = errors;
                 alloc.alloc(ast)
             },

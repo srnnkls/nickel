@@ -11,7 +11,7 @@ use lsp_server::ResponseError;
 use lsp_types::{TextDocumentPositionParams, Url};
 
 use nickel_lang_core::{
-    ast::{Ast, AstAlloc, Import, Node, pattern::bindings::Bindings as _, primop::PrimOp},
+    ast::{Ast, Import, Node, pattern::bindings::Bindings as _, primop::PrimOp},
     cache::{
         AstImportResolver, CacheHub, ImportData, ImportTarget, InputFormat, SourceCache,
         SourcePath, normalize_path,
@@ -19,7 +19,6 @@ use nickel_lang_core::{
     error::{ImportErrorKind, IntoDiagnostics, ParseErrors},
     eval::{VirtualMachine, VmContext, cache::CacheImpl, value::NickelValue},
     files::FileId,
-    parser::{ErrorTolerantParser as _, TemplateParser, lexer::Lexer},
     position::{PosTable, RawPos, RawSpan, TermPos},
     traverse::TraverseAlloc,
     typ::TypeF,
@@ -251,7 +250,7 @@ impl World {
     /// Panics if the `file_id` is invalid.
     pub fn parse(&mut self, file_id: FileId) -> Vec<SerializableDiagnostic> {
         let errs = match self.file_format(file_id).unwrap() {
-            InputFormat::Nickel => {
+            InputFormat::Nickel | InputFormat::Template => {
                 let mut errs = nickel_lang_core::error::ParseErrors::default();
                 self.analysis_reg
                     .insert_with(|init_term_env, init_type_ctxt| {
@@ -303,7 +302,7 @@ impl World {
         // unwrap: if `file_id` is known, `file_format` will be `Some`. If `file_id` is unknown,
         // we're allowed to panic
         let format = self.file_format(file_id).unwrap();
-        if !matches!(format, InputFormat::Nickel) {
+        if !format.is_nickel_syntax() {
             // We don't need to avoid import loops for non-Nickel files, because we don't
             // call `typecheck` on an imported non-Nickel file.
             return self.check_non_nickel(file_id, format);
@@ -507,7 +506,7 @@ impl World {
             .into_iter()
             .filter_map(|id| {
                 match self.file_format(id) {
-                    Some(InputFormat::Nickel) => {
+                    Some(InputFormat::Nickel | InputFormat::Template) => {
                         // Any imported files should have been added to the analysis
                         // registry when fill_analysis was run if they weren't
                         // there already, so the parsing errors can be retrieved
@@ -1207,7 +1206,7 @@ impl AstImportResolver for WorldImportResolver<'_, '_> {
         }
 
         match format {
-            InputFormat::Nickel => {
+            InputFormat::Nickel | InputFormat::Template => {
                 if let Some(analysis) = self.reg.get(file_id) {
                     Ok(Some(analysis.ast()))
                 } else {
@@ -1245,25 +1244,6 @@ impl AstImportResolver for WorldImportResolver<'_, '_> {
                         unreachable!()
                     }
                 }
-            }
-            InputFormat::Template => {
-                // A template isn't analysed yet: gather its parse errors only.
-                let alloc = AstAlloc::new();
-                let parse_errors = TemplateParser::new()
-                    .parse_strict(
-                        &alloc,
-                        file_id,
-                        Lexer::template(self.sources.files().source(file_id)),
-                    )
-                    .err()
-                    .unwrap_or_else(|| ParseErrors::new(vec![]));
-                self.new_imports
-                    .push(AnalysisTarget::Other(AltFormatErrors {
-                        file_id,
-                        parse_errors,
-                        format: InputFormat::Template,
-                    }));
-                Ok(None)
             }
             format => {
                 // Gather parsing errors to display in diagnostics. A fuller

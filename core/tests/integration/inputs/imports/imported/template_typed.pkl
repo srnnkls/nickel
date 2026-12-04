@@ -1,0 +1,3 @@
+name = "%{name}"
+port = %{std.to_string (port | Number)}
+paths = %{std.string.join "," (paths | Array String)}
