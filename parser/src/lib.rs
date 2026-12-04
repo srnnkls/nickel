@@ -26,6 +26,7 @@ pub mod lexer;
 pub mod metrics;
 pub mod number;
 pub mod position;
+pub mod template;
 pub mod traverse;
 pub mod typ;
 pub(crate) mod uniterm;
@@ -110,6 +111,7 @@ macro_rules! generate_lalrpop_parser_impl {
 
 generate_lalrpop_parser_impl!(grammar::ExtendedTermParser, ExtendedTerm<Ast<'ast>>);
 generate_lalrpop_parser_impl!(grammar::TermParser, Ast<'ast>);
+generate_lalrpop_parser_impl!(grammar::TemplateParser, Ast<'ast>);
 generate_lalrpop_parser_impl!(grammar::FixedTypeParser, Type<'ast>);
 generate_lalrpop_parser_impl!(grammar::StaticFieldPathParser, Vec<LocIdent>);
 generate_lalrpop_parser_impl!(

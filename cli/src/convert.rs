@@ -90,6 +90,9 @@ impl ConvertCommand {
             InputFormat::Nickel => parser::grammar::TermParser::new()
                 .parse_strict(&alloc, file_id, Lexer::new(&data))
                 .map_err(nickel_lang_core::error::Error::from),
+            InputFormat::Template => parser::grammar::TemplateParser::new()
+                .parse_strict(&alloc, file_id, Lexer::template(&data))
+                .map_err(nickel_lang_core::error::Error::from),
             InputFormat::Json => {
                 nickel_lang_core::serialize::yaml::load_json(&alloc, &data, Some(file_id))
                     .map_err(|e| e.into())

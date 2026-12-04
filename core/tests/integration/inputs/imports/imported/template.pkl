@@ -1,0 +1,8 @@
+name = "%{name}"
+paths = %{std.serialize 'Json paths}
+%{let n = std.array.length paths in std.to_string n} paths
+%{std.string.join ", " (std.array.map (fun p => "<%{p}>") paths)}
+%{{ a = 1, b = a + 1 }.b |> std.to_string}
+%{'Some values |> match { 'Some v => v, 'None => "none" }}
+a "% and a } and %% stay text
+%%{escaped} and "%%{quoted} and %%%{doubled}

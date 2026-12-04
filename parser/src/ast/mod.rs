@@ -68,6 +68,9 @@ pub enum InputFormat {
     #[cfg(feature = "nix-experimental")]
     Nix,
     Text,
+    /// A text with interpolations, which evaluates to a function of the values they name. See
+    /// [crate::template].
+    Template,
 }
 
 impl InputFormat {
@@ -85,6 +88,12 @@ impl InputFormat {
         }
     }
 
+    /// Whether a source in this format is written in Nickel's syntax, and thus parsed, typechecked
+    /// and transformed as Nickel code.
+    pub fn is_nickel_syntax(&self) -> bool {
+        matches!(self, InputFormat::Nickel | InputFormat::Template)
+    }
+
     pub fn to_str(&self) -> &'static str {
         match self {
             InputFormat::Nickel => "Nickel",
@@ -92,6 +101,7 @@ impl InputFormat {
             InputFormat::Yaml => "Yaml",
             InputFormat::Toml => "Toml",
             InputFormat::Text => "Text",
+            InputFormat::Template => "Template",
             #[cfg(feature = "nix-experimental")]
             InputFormat::Nix => "Nix",
         }
@@ -112,6 +122,7 @@ impl std::str::FromStr for InputFormat {
             "Json" => InputFormat::Json,
             "Nickel" => InputFormat::Nickel,
             "Text" => InputFormat::Text,
+            "Template" => InputFormat::Template,
             "Yaml" => InputFormat::Yaml,
             "Toml" => InputFormat::Toml,
             #[cfg(feature = "nix-experimental")]

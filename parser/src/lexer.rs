@@ -588,6 +588,9 @@ pub struct MultiStrData {
     /// The position of the opening delimiter of the current multiline string. Used for error
     /// reporting.
     opening_delimiter: Range<usize>,
+    /// Whether the string is a template's text: a string without delimiters, which only the end
+    /// of the input ends, and where `%%{` escapes an interpolation as the text `%{`.
+    template: bool,
 }
 
 /// State associated to the lexer in normal mode.
@@ -643,6 +646,24 @@ impl<'input> Lexer<'input> {
         }
     }
 
+    /// A lexer for a template: the whole input is the body of a multiline string, interpolated
+    /// with `%{..}`, which the end of the input ends.
+    pub fn template(s: &'input str) -> Self {
+        Lexer {
+            lexer: Some(ModalLexer::MultiString {
+                mode_data: MultiStrData {
+                    // The count includes the `{` of `%{`, as for the `"` of `m%"`.
+                    percent_count: 2,
+                    opening_delimiter: 0..0,
+                    template: true,
+                },
+                buffer: None,
+                logos_lexer: MultiStringToken::lexer(s),
+            }),
+            modes: Vec::new(),
+        }
+    }
+
     fn enter_strlike<F>(&mut self, morph: F)
     where
         F: FnOnce(NormalLexer<'input>) -> ModalLexer<'input>,
@@ -672,6 +693,7 @@ impl<'input> Lexer<'input> {
             mode_data: MultiStrData {
                 percent_count,
                 opening_delimiter,
+                template: false,
             },
             buffer: None,
             logos_lexer: lexer.morph(),
@@ -902,6 +924,12 @@ impl<'input> Lexer<'input> {
             // the lexer will process `%%%{` as a candidate interpolation with 4 characters, while
             // `count` is 2. In that case, we must emit a `%%` literal and put an interpolation
             // token in the buffer.
+            MultiStringToken::CandidateInterpolation(s)
+            | MultiStringToken::QuotesCandidateInterpolation(s)
+                if data.template && s.ends_with("%%{") =>
+            {
+                Token::MultiStr(MultiStringToken::Literal(s.replacen('%', "", 1)))
+            }
             MultiStringToken::CandidateInterpolation(s) if s.len() >= data.percent_count => {
                 if s.len() == data.percent_count {
                     self.enter_normal();
@@ -952,6 +980,9 @@ impl<'input> Lexer<'input> {
             // (although according to the grammar, it might be valid as a string followed by a
             // modulo operator `%` - which will fail anyway at runtime with a type error).
             // Thus, we prefer to emit a proper error right here.
+            MultiStringToken::CandidateEnd(s) if data.template => {
+                Token::MultiStr(MultiStringToken::Literal(s.to_owned()))
+            }
             MultiStringToken::CandidateEnd(s) if s.len() > data.percent_count => {
                 return Some(Err(LexicalError::StringDelimiterMismatch {
                     opening_delimiter: data.opening_delimiter.clone(),
