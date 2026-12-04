@@ -1,9 +1,5 @@
 # test.type = 'error'
-# eval = 'full'
 #
 # [test.metadata]
-# error = 'EvalError::FieldMissing'
-#
-# [test.metadata.expectation]
-# field = 'paths'
+# error = 'EvalError::BlameError'
 (import "imported/template.pkl" as 'Template) { name = "gens", values = "" }

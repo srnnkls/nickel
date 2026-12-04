@@ -1434,8 +1434,12 @@ let config = import "config.pkl" as 'Template in
 config { name = "app", paths = ["src"] }
 ```
 
-A field the template uses but the record lacks is reported as missing where
-the template uses it. Since the file has no delimiters, `"%` and `}` are plain
-text, and a doubled sigil escapes an interpolation: `%%{` is the text `%{`.
+The function's type is inferred from the holes, here
+`forall r. { name : String, paths : Dyn; r } -> String`. A value takes the type
+of the first annotation a hole puts on it, as in `%{(port | Number)}`; a value
+interpolated bare, as `%{name}`, is a `String`; any other value is `Dyn`. A
+record lacking one of these fields breaks the function's contract. Since the
+file has no delimiters, `"%` and `}` are plain text, and a doubled sigil
+escapes an interpolation: `%%{` is the text `%{`.
 
 [nix-string-context]: https://shealevy.com/blog/2018/08/05/understanding-nixs-string-context/
