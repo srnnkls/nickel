@@ -527,7 +527,8 @@ impl SourceCache {
         alloc: &'ast AstAlloc,
         file_id: FileId,
     ) -> Result<Ast<'ast>, ParseErrors> {
-        parse_nickel(alloc, file_id, self.files.source(file_id))
+        let format = self.input_format(file_id).unwrap_or_default();
+        parse_nickel(alloc, file_id, self.files.source(file_id), format)
     }
 
     /// Parses a source that isn't Nickel code without querying nor populating the other caches. Support
@@ -555,7 +556,7 @@ impl SourceCache {
         let source = self.files.source(file_id);
 
         match format {
-            InputFormat::Nickel => {
+            InputFormat::Nickel | InputFormat::Template => {
                 // Panicking isn't great, but we expect this to be temporary, until RFC007 is fully
                 // implemented. And this case is an internal bug.
                 panic!("error: trying to parse a Nickel source with parse_other_nocache")
@@ -783,7 +784,8 @@ impl CacheHub {
         if asts.contains(file_id) {
             Ok(CacheOp::Cached(()))
         } else {
-            let _ = asts.parse_nickel(file_id, sources.files.source(file_id))?;
+            let format = sources.input_format(file_id).unwrap_or_default();
+            let _ = asts.parse_nickel(file_id, sources.files.source(file_id), format)?;
             Ok(CacheOp::Done(()))
         }
     }
@@ -859,7 +861,7 @@ impl CacheHub {
             return Ok(CacheOp::Cached(()));
         }
 
-        let term = if let InputFormat::Nickel = format {
+        let term = if format.is_nickel_syntax() {
             match self.compile(pos_table, file_id) {
                 Ok(cache_op) => return Ok(cache_op),
                 Err(_) => {
@@ -949,7 +951,7 @@ impl CacheHub {
             .and_then(Option::<InputFormat>::from)
             .unwrap_or_default();
 
-        if let InputFormat::Nickel = format {
+        if format.is_nickel_syntax() {
             if let CacheOp::Done(_) = self.parse_to_ast(file_id)? {
                 result = CacheOp::Done(());
             }
@@ -1421,7 +1423,7 @@ impl CacheHub {
                 continue;
             }
 
-            let entry = if let InputFormat::Nickel = format {
+            let entry = if format.is_nickel_syntax() {
                 let ast_entry =
                     self.asts
                         .get_entry(file_id)
@@ -2359,12 +2361,17 @@ impl AstImportResolver for AstResolver<'_, '_> {
                     .or_insert(*pos);
             }
 
-            return if let InputFormat::Nickel = format {
+            return if format.is_nickel_syntax() {
                 if let Some(entry) = self.asts.get(&file_id) {
                     Ok(Some(entry.ast))
                 } else {
-                    let ast = parse_nickel(self.alloc, file_id, self.sources.files.source(file_id))
-                        .map_err(|parse_err| ImportErrorKind::ParseErrors(parse_err, *pos))?;
+                    let ast = parse_nickel(
+                        self.alloc,
+                        file_id,
+                        self.sources.files.source(file_id),
+                        *format,
+                    )
+                    .map_err(|parse_err| ImportErrorKind::ParseErrors(parse_err, *pos))?;
                     let ast = self.alloc.alloc(ast);
                     self.asts.insert(file_id, AstEntry::new(ast));
                     Ok(Some(ast))
@@ -2465,12 +2472,17 @@ impl AstImportResolver for AstResolver<'_, '_> {
             self.sources.packages.insert(file_id, pkg_id);
         }
 
-        if let InputFormat::Nickel = format {
+        if format.is_nickel_syntax() {
             if let Some(entry) = self.asts.get(&file_id) {
                 Ok(Some(entry.ast))
             } else {
-                let ast = parse_nickel(self.alloc, file_id, self.sources.files.source(file_id))
-                    .map_err(|parse_err| ImportErrorKind::ParseErrors(parse_err, *pos))?;
+                let ast = parse_nickel(
+                    self.alloc,
+                    file_id,
+                    self.sources.files.source(file_id),
+                    format,
+                )
+                .map_err(|parse_err| ImportErrorKind::ParseErrors(parse_err, *pos))?;
                 let ast = self.alloc.alloc(ast);
                 self.asts.insert(file_id, AstEntry::new(ast));
 
@@ -2612,15 +2624,24 @@ pub mod resolvers {
     }
 }
 
-/// Parses a Nickel expression from a string.
+/// Parses a Nickel expression, or a template, from a string.
 fn parse_nickel<'ast>(
     alloc: &'ast AstAlloc,
     file_id: FileId,
     source: &str,
+    format: InputFormat,
 ) -> Result<Ast<'ast>, ParseErrors> {
     let ast = measure_runtime!(
         "runtime:parse:nickel",
-        parser::grammar::TermParser::new().parse_strict(alloc, file_id, Lexer::new(source))?
+        if format == InputFormat::Template {
+            parser::grammar::TemplateParser::new().parse_strict(
+                alloc,
+                file_id,
+                Lexer::template(source),
+            )?
+        } else {
+            parser::grammar::TermParser::new().parse_strict(alloc, file_id, Lexer::new(source))?
+        }
     );
 
     Ok(ast)
@@ -2743,9 +2764,10 @@ mod ast_cache {
             &'ast mut self,
             file_id: FileId,
             source: &str,
+            format: InputFormat,
         ) -> Result<&'ast Ast<'ast>, ParseErrors> {
             self.with_mut(|slf| {
-                let ast = parse_nickel(slf.alloc, file_id, source)?;
+                let ast = parse_nickel(slf.alloc, file_id, source, format)?;
                 let ast = slf.alloc.alloc(ast);
                 slf.asts.insert(file_id, AstEntry::new(ast));
 
@@ -2845,7 +2867,7 @@ mod ast_cache {
                 let imports: Vec<_> = imports
                     .iter()
                     .filter_map(|tgt| {
-                        if let InputFormat::Nickel = tgt.format {
+                        if tgt.format.is_nickel_syntax() {
                             Some(tgt.file_id)
                         } else {
                             None
