@@ -19,7 +19,7 @@ pub use nickel_lang_parser::{
     ErrorTolerantParser, ExtendedTerm, FullyErrorTolerantParser, grammar,
     grammar::{
         CliFieldAssignmentParser, ExtendedTermParser, FixedTypeParser, StaticFieldPathParser,
-        TermParser,
+        TemplateParser, TermParser,
     },
     lexer,
 };

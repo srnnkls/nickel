@@ -51,6 +51,7 @@ use super::{
     lexer::{Token, NormalToken, StringToken, MultiStringToken, SymbolicStringStart},
     error::{ParseError, ParseOrLexError},
     uniterm::*,
+    template,
 };
 
 use crate::{
@@ -236,6 +237,25 @@ FieldAnnot<TypeRule>: FieldMetadata<'ast> =
 
 // A general expression. Wrap the root of the grammar as an `Ast`.
 pub Term: Ast<'ast> = AsTerm<UniTerm>;
+
+// A template: a whole input read as the body of a multiline string, without delimiters and kept
+// verbatim, which evaluates to a function of the values its interpolations name. See
+// `crate::template`.
+pub Template: Ast<'ast> =
+  <l: @L> <fst: ChunkLiteral?> <chunks: (ChunkTerm+ChunkLiteral)*> <lasts:ChunkTerm*> <r: @R> => {
+        let chunks: Vec<StringChunk<Ast<'ast>>> = fst.into_iter()
+            .map(StringChunk::Literal)
+            .chain(chunks.into_iter()
+                .map(|(mut es, s)| {
+                    es.push(StringChunk::Literal(s));
+                    es
+                })
+                .flatten())
+            .chain(lasts.into_iter())
+            .collect();
+
+        template::mk_template(alloc, chunks, mk_pos(src_id, l, r))
+  };
 
 // A general type. Chosen such that it can't have top-level annotations.
 // (see `AnnotAtom`)

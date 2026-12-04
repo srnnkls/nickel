@@ -1414,7 +1414,28 @@ recognized, it will default to Nickel format.
 
 Two-argument import, like `import "test.html" as 'Text` uses a special enum
 tag to determine the format. Currently the tags are `'Nickel`, `'Json`,
-`'Yaml`, `'Toml`, `'Text` and `'Nix`. Some of the formats may be unavailable
-depending on compilation options of the Nickel interpreter.
+`'Yaml`, `'Toml`, `'Text`, `'Template` and `'Nix`. Some of the formats may be
+unavailable depending on compilation options of the Nickel interpreter.
+
+A template, imported with `'Template`, is a text file with string
+interpolations: its whole content is read verbatim as the body of a multiline
+string, and `%{...}` inside it interpolates any Nickel expression. Importing it
+gives a function of a record, whose fields are the values the interpolations
+name:
+
+```text
+# config.pkl
+name = "%{name}"
+paths = %{std.serialize 'Json paths}
+```
+
+```nickel #no-check
+let config = import "config.pkl" as 'Template in
+config { name = "app", paths = ["src"] }
+```
+
+A field the template uses but the record lacks is reported as missing where
+the template uses it. Since the file has no delimiters, `"%` and `}` are plain
+text, and a doubled sigil escapes an interpolation: `%%{` is the text `%{`.
 
 [nix-string-context]: https://shealevy.com/blog/2018/08/05/understanding-nixs-string-context/

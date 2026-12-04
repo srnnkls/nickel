@@ -1,0 +1,1 @@
+%{(fun {a ? b, b} => a) {b = "inner"}} %{{b = "inner"} |> match { {a ? b, b} => a }} %{{ k = "inner", "%{k}" = 1 } |> std.record.fields |> std.string.join ","} %{{ include x | Foo }.x}
