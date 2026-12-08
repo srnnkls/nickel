@@ -131,8 +131,8 @@ metrics = "0.24"
 metrics-util = "0.20"
 
 topiary-core = "0.7"
-topiary-queries = { version = "0.7", default-features = false, features = ["nickel"] }
-tree-sitter-nickel = "0.5"
+topiary-queries = { git = "https://github.com/srnnkls/topiary", rev = "23eb14d82be31c0e336a4079a8d743247fa600c3", default-features = false, features = ["nickel"] }
+tree-sitter-nickel = { git = "https://github.com/srnnkls/tree-sitter-nickel", rev = "c481266a9c0adaf08860501fbe74c275faf4b01c" }
 tempfile = "3"
 
 strsim = "0.11"

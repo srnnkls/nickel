@@ -5997,8 +5997,7 @@ dependencies = [
 [[package]]
 name = "topiary-queries"
 version = "0.7.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13439d04bb7987de5f937071c8131c995f3d18fcc0df6ce4ab33180a88fbc72c"
+source = "git+https://github.com/srnnkls/topiary?rev=23eb14d82be31c0e336a4079a8d743247fa600c3#23eb14d82be31c0e336a4079a8d743247fa600c3"
 
 [[package]]
 name = "topiary-tree-sitter-facade"
@@ -6113,9 +6112,8 @@ checksum = "c4013970217383f67b18aef68f6fb2e8d409bc5755227092d32efb0422ba24b8"
 
 [[package]]
 name = "tree-sitter-nickel"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7bb930cf314466ad3ca1e45c876bbbca228f66fe92db8a087796cf8f26d3ba8"
+version = "0.6.0"
+source = "git+https://github.com/srnnkls/tree-sitter-nickel?rev=c481266a9c0adaf08860501fbe74c275faf4b01c#c481266a9c0adaf08860501fbe74c275faf4b01c"
 dependencies = [
  "cc",
  "tree-sitter",
