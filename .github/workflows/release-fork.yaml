@@ -1,0 +1,49 @@
+name: Release the fork's binaries
+on:
+  push:
+    tags: ["*-gens.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: "Build nickel and nls for ${{ matrix.target }}"
+    strategy:
+      matrix:
+        include:
+          - runs-on: macos-15
+            target: aarch64-apple-darwin
+          - runs-on: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runs-on: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runs-on }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: cargo build --release --locked -p nickel-lang-cli -p nickel-lang-lsp
+      - name: Package
+        run: tar -czf "nickel-${{ github.ref_name }}-${{ matrix.target }}.tar.gz" -C target/release nickel nls
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nickel-${{ matrix.target }}
+          path: nickel-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
+
+  release:
+    name: "Publish the release"
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" dist/*.tar.gz \
+            --repo "${{ github.repository }}" \
+            --title "${{ github.ref_name }}" \
+            --notes "nickel and nls from ${{ github.sha }}"
