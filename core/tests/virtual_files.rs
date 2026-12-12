@@ -129,3 +129,44 @@ fn virtual_file_source_cache() {
         None
     );
 }
+
+/// A virtual name mapped to a file loads that file under its own path.
+#[test]
+fn virtual_file_mapped_to_path() {
+    let dir = std::env::temp_dir().join(format!("nickel-virtual-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("foobar.ncl");
+    std::fs::write(&path, FOOBAR).unwrap();
+
+    let mut sc = SourceCache::new();
+    sc.map_virtual_file("nickelfs://foobar.ncl", &path);
+    let id = sc
+        .resolve_virtual_file("nickelfs://foobar.ncl".as_ref(), InputFormat::Nickel)
+        .unwrap();
+    assert_eq!(sc.source(id), FOOBAR);
+    assert_eq!(
+        sc.file_paths.get(&id),
+        Some(&SourcePath::Path(path, InputFormat::Nickel))
+    );
+    assert_eq!(
+        sc.resolve_virtual_file("nickelfs://other.ncl".as_ref(), InputFormat::Nickel),
+        None
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A source registered under a virtual name wins over a file the name is mapped to.
+#[test]
+fn virtual_file_registered_wins_over_mapped() {
+    let mut sc = SourceCache::new();
+    sc.map_virtual_file("nickelfs://foobar.ncl", "/nonexistent/foobar.ncl");
+    let id = sc.add_virtual_file(
+        "nickelfs://foobar.ncl",
+        InputFormat::Nickel,
+        FOOBAR.to_owned(),
+    );
+    assert_eq!(
+        sc.resolve_virtual_file("nickelfs://foobar.ncl".as_ref(), InputFormat::Nickel),
+        Some(id)
+    );
+}

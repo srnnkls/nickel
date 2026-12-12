@@ -1145,17 +1145,33 @@ impl AstImportResolver for WorldImportResolver<'_, '_> {
             }
         };
 
+        let virtual_file = match import {
+            Import::Path { path, format } if nickel_lang_core::cache::is_virtual_path(path) => {
+                let name = OsStr::new(path);
+                let shown = self
+                    .sources
+                    .virtual_paths
+                    .get(name)
+                    .cloned()
+                    .unwrap_or_else(|| PathBuf::from(path));
+                self.sources
+                    .resolve_virtual_file(name, *format)
+                    .map(|id| (shown, id))
+            }
+            _ => None,
+        };
         // Try to import from all possibilities, taking the first one that succeeds.
-        let (import_path, file_id) = possible_parents
-            .iter()
-            .find_map(|parent| {
+        let (import_path, file_id) = virtual_file
+            .into_iter()
+            .chain(possible_parents.iter().filter_map(|parent| {
                 let mut path_buf = parent.clone();
                 path_buf.push(path);
                 self.sources
                     .get_or_add_file(&path_buf, format)
                     .ok()
                     .map(|id| (path_buf, id.inner()))
-            })
+            }))
+            .next()
             .ok_or_else(|| {
                 let parents = possible_parents
                     .iter()
