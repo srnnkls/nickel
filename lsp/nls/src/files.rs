@@ -83,6 +83,9 @@ pub fn run_diagnostics_on_file(server: &mut Server, req: DiagnosticsRequest) -> 
         .ok_or_else(|| anyhow!("Could not find a matching File ID for {}", req.uri))?;
     let diags = server.world.parse_and_typecheck(file_id);
     server.issue_diagnostics(file_id, diags);
+    if !server.world.evaluate {
+        return Ok(());
+    }
     match req.priority {
         Priority::High => server
             .background_jobs

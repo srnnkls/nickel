@@ -39,6 +39,7 @@ lalrpop-util.workspace = true
 lazy_static.workspace = true
 log.workspace = true
 lsp-server.workspace = true
+nickel-lang-package = { workspace = true, optional = true }
 lsp-types.workspace = true
 nickel-lang-core = {workspace = true, default-features = false, features = ["format"]}
 notify.workspace = true
@@ -63,6 +64,7 @@ tempfile.workspace = true
 test-generator.workspace = true
 
 [features]
+package-experimental = ["nickel-lang-package"]
 nix-experimental = ["nickel-lang-core/nix-experimental"]
 
 [package.metadata.binstall]

@@ -24,6 +24,7 @@ mod files;
 mod identifier;
 mod incomplete;
 mod position;
+mod project;
 mod requests;
 mod server;
 mod task_queue;

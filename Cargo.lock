@@ -3872,6 +3872,7 @@ dependencies = [
  "lsp-server",
  "lsp-types",
  "nickel-lang-core",
+ "nickel-lang-package",
  "nickel-lang-utils",
  "notify",
  "notify-debouncer-full",

@@ -76,6 +76,8 @@ pub struct World {
     /// table. The pos table is also used for analysis of non-Nickel format (e.g. JSON or YAML)
     /// which are currently only representable in a "compiled" form.
     pos_table: PosTable,
+    /// Whether nls evaluates this world's files in the background; a project may turn it off.
+    pub evaluate: bool,
 }
 
 impl World {
@@ -118,7 +120,18 @@ impl World {
             contract_configs: cfgs,
             config,
             pos_table,
+            evaluate: true,
         }
+    }
+
+    /// Resolves imports as `project` says: its package map, and the files its virtual names stand
+    /// for.
+    pub fn apply(&mut self, project: &crate::project::Project) {
+        self.sources.set_package_map(project.package_map.clone());
+        for (name, path) in &project.virtual_files {
+            self.sources.map_virtual_file(name.clone(), path.clone());
+        }
+        self.evaluate = project.evaluate;
     }
 
     /// Adds a new file to our world.
@@ -1217,13 +1230,15 @@ impl AstImportResolver for WorldImportResolver<'_, '_> {
                 .or_insert(*pos);
         }
 
-        if let Some(pkg_id) = pkg_id {
-            self.sources.packages.insert(file_id, pkg_id);
-        }
+        // A file analysed before an import gave it a package resolved its own imports without
+        // that package, so its analysis is redone.
+        let gained_package = pkg_id.is_some_and(|pkg_id| {
+            self.sources.packages.insert(file_id, pkg_id.clone()) != Some(pkg_id)
+        });
 
         match format {
             InputFormat::Nickel | InputFormat::Template => {
-                if let Some(analysis) = self.reg.get(file_id) {
+                if let Some(analysis) = self.reg.get(file_id).filter(|_| !gained_package) {
                     Ok(Some(analysis.ast()))
                 } else {
                     let analysis = PackedAnalysis::parsed(

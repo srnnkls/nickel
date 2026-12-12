@@ -46,7 +46,7 @@ impl Default for LspEvalConfig {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize, Default)]
+#[derive(Clone, Debug, Deserialize, Serialize, Default)]
 #[serde(default)]
 pub struct LspConfig {
     /// Configuration for the background evaluator in the LSP
