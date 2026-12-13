@@ -258,8 +258,6 @@ pub struct SourceCache {
     pub packages: HashMap<FileId, PathBuf>,
     /// The map used to resolve package imports.
     pub package_map: Option<PackageMap>,
-    /// Virtual names that stand for a file on disk, as registered by [Self::map_virtual_file].
-    pub virtual_paths: HashMap<OsString, PathBuf>,
 }
 
 impl SourceCache {
@@ -273,7 +271,6 @@ impl SourceCache {
             import_paths: Vec::new(),
             packages: HashMap::new(),
             package_map: None,
-            virtual_paths: HashMap::new(),
         }
     }
 
@@ -415,22 +412,6 @@ impl SourceCache {
         self.file_ids
             .get(&SourcePath::VirtualFile(name.to_owned(), format))
             .map(|entry| entry.id)
-    }
-
-    /// Makes the virtual name `name` stand for the file at `path`: an import of `name` loads that
-    /// file, which keeps its path, so positions in it point into the file on disk.
-    pub fn map_virtual_file(&mut self, name: impl Into<OsString>, path: impl Into<PathBuf>) {
-        self.virtual_paths.insert(name.into(), path.into());
-    }
-
-    /// The file a virtual import of `name` loads: the source registered under the name, or else
-    /// the file the name stands for.
-    pub fn resolve_virtual_file(&mut self, name: &OsStr, format: InputFormat) -> Option<FileId> {
-        if let Some(id) = self.get_virtual_file(name, format) {
-            return Some(id);
-        }
-        let path = self.virtual_paths.get(name)?.clone();
-        self.get_or_add_file(path, format).ok().map(CacheOp::inner)
     }
 
     /// Loads a new source as a string, replacing any existing source with the same name.
@@ -2029,7 +2010,7 @@ impl ImportResolver for CacheHub {
         {
             let file_id = self
                 .sources
-                .resolve_virtual_file(path, *format)
+                .get_virtual_file(path, *format)
                 .ok_or_else(|| {
                     ImportErrorKind::IOError(
                         path.to_string_lossy().into_owned(),
@@ -2354,7 +2335,7 @@ impl AstImportResolver for AstResolver<'_, '_> {
         {
             let file_id = self
                 .sources
-                .resolve_virtual_file(path, *format)
+                .get_virtual_file(path, *format)
                 .ok_or_else(|| {
                     ImportErrorKind::IOError(
                         path.to_string_lossy().into_owned(),

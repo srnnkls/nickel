@@ -18,26 +18,28 @@ or external dependencies are necessary.
 
 ## Projects
 
-A tool that resolves imports itself, such as a package manager of its own, tells NLS how through
-an `Nls-project.ncl` in a directory above the files it manages:
+A tool that resolves imports itself, such as a package manager of its own, registers a package
+driver with NLS: a JSON file in the `nls/drivers` directory of Nickel's data directory
+(`~/.local/share/nickel` on Linux, `~/Library/Application Support/org.nickel-lang.nickel` on
+macOS), naming the marker file of its projects and the command that resolves them:
 
-```nickel
-{ command = ["tool", "nls-project"] }
+```json
+{ "marker": "tool.ncl", "command": ["/usr/bin/tool", "resolve"] }
 ```
 
-For a file under no project it knows yet, NLS runs the command in that directory, with the file's
-path as the last argument. The command prints `"NotHandled"`, or the file's project as JSON:
+A file's project root is the nearest directory above it holding a registered marker, without
+leaving the git repository the file lies in. NLS runs the driver of every marker the root holds,
+in the root, with the file's path as the last argument. A driver prints `"NotHandled"`, or the
+root's resolution as JSON:
 
 ```json
 {
-  "root": "/home/ada/demo",
   "packages": {
     "top_level": { "base": "/home/ada/.cache/tool/base" },
     "packages": [
       { "parent": "/home/ada/.cache/tool/base", "name": "lib", "path": "/home/ada/.cache/tool/lib" }
     ]
   },
-  "virtual_files": { "nickelfs://tool/facts.ncl": "/home/ada/.cache/tool/demo/facts.ncl" },
   "watch": ["/home/ada/demo/tool.lock"],
   "evaluate": false
 }
@@ -45,13 +47,14 @@ path as the last argument. The command prints `"NotHandled"`, or the file's proj
 
 - `packages` is the package map: the directory `import base` loads `main.ncl` from, in files
   under the root and in a package's own files.
-- `virtual_files` names the file each `import "nickelfs://…"` loads.
 - `watch` lists files, and directories with everything below them, whose change makes NLS ask
-  again.
+  again. The marker itself is always watched.
 - `evaluate = false` turns background evaluation off for files under the root.
 
-NLS keeps one analysis per project. A file outside every root belongs to the project whose
-imports reached it.
+When several drivers answer for one root, NLS takes the union of their package maps, in the
+order of the drivers' file names; a package an earlier driver resolved keeps its path. NLS keeps
+one analysis per project. A file outside every root belongs to the project whose imports reached
+it. A driver registered while NLS runs applies to the files already open.
 
-Built with the `package-experimental` feature, NLS resolves a `Nickel-pkg.ncl` above a file the
-way the `nickel` CLI does, whenever no command answers for the file.
+Built with the `package-experimental` feature, NLS resolves a `Nickel-pkg.ncl` the way the
+`nickel` CLI does, as a driver whose marker is the manifest, after the registered ones.

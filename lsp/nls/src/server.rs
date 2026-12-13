@@ -411,10 +411,19 @@ impl Server {
         self.parked.insert(previous_root, previous);
     }
 
-    /// The project a file belongs to: the one under whose root it lies; else the one whose
-    /// imports reached it; else the one its producer answers with. `None` for the default world.
+    /// The project a file belongs to: the one its nearest marked directory roots; else the one
+    /// whose imports reached it. `None` for the default world.
     fn root_for(&mut self, uri: &Url, path: &Path) -> Option<PathBuf> {
-        if let Some(root) = self.projects.root_holding(path) {
+        if let Some(root) = self.projects.project_root(path) {
+            let key = Some(root.clone());
+            if self.active != key
+                && !self.parked.contains_key(&key)
+                && let Some(project) = self.projects.project(&root)
+            {
+                let mut world = World::new(self.config.clone());
+                world.apply(project);
+                self.parked.insert(key, world);
+            }
             return Some(root);
         }
         let reached = |world: &World| matches!(world.file_id(uri), Ok(Some(_)));
@@ -429,17 +438,18 @@ impl Server {
         {
             return root;
         }
-        let project = self.projects.discover(path)?;
-        let mut world = World::new(self.config.clone());
-        world.apply(&project);
-        self.parked.insert(Some(project.root.clone()), world);
-        Some(project.root)
+        None
     }
 
     /// Asks again for the projects a change to `paths` makes stale, and gives each a new world
-    /// holding the documents open in its old one.
+    /// holding the documents open in its old one. When the registered drivers changed, documents
+    /// in the default world look for their project again.
     fn refresh_projects(&mut self, paths: &[PathBuf]) {
-        for (root, project) in self.projects.refresh(paths) {
+        let refresh = self.projects.refresh(paths);
+        if refresh.drivers {
+            self.reopen_without_project();
+        }
+        for (root, project) in refresh.projects {
             let key = Some(root.clone());
             let old = if self.active == key {
                 std::mem::replace(&mut self.world, World::new(self.config.clone()))
@@ -480,6 +490,36 @@ impl Server {
                 }
                 self.task_queue.add_diagnostics_task(uri);
             }
+        }
+    }
+
+    /// Opens the documents of the default world again, each in the world it belongs to now.
+    fn reopen_without_project(&mut self) {
+        let default = if self.active.is_none() {
+            &self.world
+        } else {
+            match self.parked.get(&None) {
+                Some(world) => world,
+                None => return,
+            }
+        };
+        let homeless: Vec<Url> = self
+            .open
+            .keys()
+            .filter(|uri| matches!(default.file_id(uri), Ok(Some(_))))
+            .cloned()
+            .collect();
+        for uri in homeless {
+            self.enter(&uri);
+            if self.active.is_none() {
+                continue;
+            }
+            if let Some(text) = self.open.get(&uri).cloned()
+                && let Err(error) = self.world.add_file(uri.clone(), text)
+            {
+                warn!("failed to reopen {uri}: {error}");
+            }
+            self.task_queue.add_diagnostics_task(uri);
         }
     }
 

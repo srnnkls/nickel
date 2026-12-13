@@ -3860,6 +3860,7 @@ dependencies = [
  "criterion",
  "crossbeam",
  "csv",
+ "directories",
  "env_logger",
  "git-version",
  "glob",

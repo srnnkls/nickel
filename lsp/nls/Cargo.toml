@@ -31,6 +31,7 @@ clap = { workspace = true, features = ["derive", "string"] }
 codespan-reporting.workspace = true
 codespan.workspace = true
 crossbeam.workspace = true
+directories.workspace = true
 csv.workspace = true
 env_logger.workspace = true
 git-version.workspace = true

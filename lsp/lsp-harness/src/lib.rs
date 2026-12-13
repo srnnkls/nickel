@@ -223,6 +223,22 @@ impl TestHarness {
         Self::new_with_options(Some(default_options))
     }
 
+    /// Creates a test harness with background evaluation disabled, running nls with `envs` set.
+    pub fn new_with_env<K, V>(envs: impl IntoIterator<Item = (K, V)>) -> Self
+    where
+        K: AsRef<std::ffi::OsStr>,
+        V: AsRef<std::ffi::OsStr>,
+    {
+        let mut cmd = std::process::Command::cargo_bin("nls").unwrap();
+        cmd.envs(envs);
+        let options = serde_json::json!({ "eval_config": { "disable": true } });
+        let srv = Server::new_with_options(cmd, Some(options)).unwrap();
+        Self {
+            srv,
+            out: Vec::new(),
+        }
+    }
+
     pub fn request<T: LspRequest>(&mut self, params: T::Params)
     where
         T::Result: LspDebug,
