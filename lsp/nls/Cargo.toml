@@ -31,6 +31,7 @@ clap = { workspace = true, features = ["derive", "string"] }
 codespan-reporting.workspace = true
 codespan.workspace = true
 crossbeam.workspace = true
+directories.workspace = true
 csv.workspace = true
 env_logger.workspace = true
 git-version.workspace = true
@@ -39,6 +40,7 @@ lalrpop-util.workspace = true
 lazy_static.workspace = true
 log.workspace = true
 lsp-server.workspace = true
+nickel-lang-package = { workspace = true, optional = true }
 lsp-types.workspace = true
 nickel-lang-core = {workspace = true, default-features = false, features = ["format"]}
 notify.workspace = true
@@ -63,6 +65,7 @@ tempfile.workspace = true
 test-generator.workspace = true
 
 [features]
+package-experimental = ["nickel-lang-package"]
 nix-experimental = ["nickel-lang-core/nix-experimental"]
 
 [package.metadata.binstall]
