@@ -37,6 +37,9 @@ use crate::{
 
 pub const COMPLETIONS_TRIGGERS: &[&str] = &[".", "\"", "/"];
 
+/// The `source` of every diagnostic nls publishes, which tells them from another server's.
+const DIAGNOSTIC_SOURCE: &str = "nickel";
+
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum Shutdown {
     Shutdown,
@@ -556,7 +559,12 @@ impl Server {
         Ok(())
     }
 
-    pub fn publish_diagnostics(&mut self, uri: Url, diagnostics: Vec<lsp_types::Diagnostic>) {
+    pub fn publish_diagnostics(&mut self, uri: Url, mut diagnostics: Vec<lsp_types::Diagnostic>) {
+        for diagnostic in &mut diagnostics {
+            diagnostic
+                .source
+                .get_or_insert_with(|| DIAGNOSTIC_SOURCE.to_owned());
+        }
         self.last_diagnostics
             .insert(uri.clone(), diagnostics.clone());
         // Issue diagnostics even if they're empty (empty diagnostics are how the editor knows
