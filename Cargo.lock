@@ -3873,6 +3873,7 @@ dependencies = [
  "lsp-server",
  "lsp-types",
  "nickel-lang-core",
+ "nickel-lang-lsp-diagnostics",
  "nickel-lang-package",
  "nickel-lang-utils",
  "notify",
@@ -3887,6 +3888,16 @@ dependencies = [
  "tempfile",
  "test-generator",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "nickel-lang-lsp-diagnostics"
+version = "1.18.0"
+dependencies = [
+ "codespan-reporting 0.13.1",
+ "lsp-types",
+ "nickel-lang-core",
+ "serde",
 ]
 
 [[package]]

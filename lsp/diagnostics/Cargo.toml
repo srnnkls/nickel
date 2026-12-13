@@ -1,0 +1,20 @@
+[package]
+name = "nickel-lang-lsp-diagnostics"
+description = "Nickel errors as Language Server Protocol diagnostics."
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+license.workspace = true
+repository.workspace = true
+version.workspace = true
+
+[lib]
+bench = false
+
+[dependencies]
+codespan-reporting.workspace = true
+lsp-types.workspace = true
+nickel-lang-core.workspace = true
+serde = { workspace = true, features = ["derive"] }

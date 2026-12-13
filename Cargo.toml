@@ -5,6 +5,7 @@ members = [
     "flock",
     "fmt",
     "git",
+    "lsp/diagnostics",
     "lsp/lsp-harness",
     "lsp/nls",
     "nickel",
@@ -37,6 +38,7 @@ nickel-lang-parser = { version = "0.4.0", path = "./parser" }
 nickel-lang-vector = { version = "0.2.0", path = "./vector" }
 nickel-lang-utils = { version = "0.1.0", path = "./utils" }
 lsp-harness = { version = "0.1.0", path = "./lsp/lsp-harness" }
+nickel-lang-lsp-diagnostics = { version = "1.18.0", path = "./lsp/diagnostics" }
 
 # The nix flake pulls in wasm-bindgen tooling based on the version in Cargo.lock,
 # and it needs to know a hash. This means that if Cargo.lock gets updated, the

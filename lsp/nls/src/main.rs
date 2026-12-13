@@ -5,6 +5,7 @@ use std::{
 };
 
 use anyhow::Result;
+use nickel_lang_lsp_diagnostics::{codespan_lsp, diagnostic};
 
 use git_version::git_version;
 use log::debug;
@@ -13,11 +14,9 @@ use lsp_server::Connection;
 mod actions;
 mod analysis;
 mod background;
-mod codespan_lsp;
 mod command;
 mod config;
 mod contracts;
-mod diagnostic;
 mod error;
 mod field_walker;
 mod files;

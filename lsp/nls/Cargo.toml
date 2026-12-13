@@ -42,6 +42,7 @@ log.workspace = true
 lsp-server.workspace = true
 nickel-lang-package = { workspace = true, optional = true }
 lsp-types.workspace = true
+nickel-lang-lsp-diagnostics.workspace = true
 nickel-lang-core = {workspace = true, default-features = false, features = ["format"]}
 notify.workspace = true
 notify-debouncer-full.workspace = true
