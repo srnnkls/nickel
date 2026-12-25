@@ -88,6 +88,13 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
         let pos1 = v1.pos_idx();
         let pos2 = v2.pos_idx();
         let pos_op_inh = pos_op.to_inherited();
+        // Two equal scalars merge to the left one, which was written somewhere: errors and tooling
+        // should point there rather than at the merge.
+        let pos_scalar = if pos1 == PosIdx::NONE {
+            pos_op_inh
+        } else {
+            pos1
+        };
 
         // Determines if we need to wrap the result in `'Ok` upon successful merging, which is the case
         // when in contract merge mode. We're going to move out of `mode` at some point, so we need to
@@ -97,14 +104,14 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
         let result = match (v1.content_ref(), v2.content_ref()) {
             // Merge is idempotent on basic terms
             (ValueContentRef::Null, ValueContentRef::Null) => {
-                Ok(NickelValue::null().with_pos_idx(pos_op_inh))
+                Ok(NickelValue::null().with_pos_idx(pos_scalar))
             }
             (ValueContentRef::Bool(b1), ValueContentRef::Bool(b2)) if b1 == b2 => {
-                Ok(NickelValue::bool_value(b1, pos_op_inh))
+                Ok(NickelValue::bool_value(b1, pos_scalar))
             }
             (ValueContentRef::Number(n1), ValueContentRef::Number(n2)) => {
                 if n1 == n2 {
-                    Ok(NickelValue::number(n1.clone(), pos_op_inh))
+                    Ok(NickelValue::number(n1.clone(), pos_scalar))
                 } else {
                     Err(Box::new(EvalErrorKind::MergeIncompatibleArgs {
                         left_arg: NickelValue::number(n1.clone(), pos1),
@@ -115,7 +122,7 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
             }
             (ValueContentRef::String(s1), ValueContentRef::String(s2)) => {
                 if s1 == s2 {
-                    Ok(NickelValue::string(s1, pos_op_inh))
+                    Ok(NickelValue::string(s1, pos_scalar))
                 } else {
                     Err(Box::new(EvalErrorKind::MergeIncompatibleArgs {
                         left_arg: NickelValue::string(s1, pos1),
@@ -146,7 +153,7 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
                             tag: tag2,
                             arg: None,
                         },
-                    ) if tag1 == tag2 => Ok(NickelValue::enum_tag(*tag1, pos_op_inh)),
+                    ) if tag1 == tag2 => Ok(NickelValue::enum_tag(*tag1, pos_scalar)),
                     (
                         EnumVariantData {
                             tag: tag1,

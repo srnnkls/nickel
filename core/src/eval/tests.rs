@@ -497,3 +497,22 @@ mod extras {
         assert_eq!(with_empty, mk_term::integer(3));
     }
 }
+
+#[test]
+fn equal_scalars_merge_to_the_position_of_the_left_one() {
+    for scalar in ["1", "\"a\"", "true", "null", "'Tag"] {
+        let source = format!("{scalar} & {scalar}");
+        let id = Files::empty().add("<test>", source.clone());
+        let mut vm_ctxt = vm_ctxt();
+        let value = grammar::TermParser::new()
+            .parse_strict_compat(&mut vm_ctxt.pos_table, id, lexer::Lexer::new(&source))
+            .unwrap();
+        let merged = new_no_unwind_vm(&mut vm_ctxt).eval(value).unwrap();
+        let span = merged.pos(&vm_ctxt.pos_table).into_opt().unwrap();
+        assert_eq!(
+            (span.start.to_usize(), span.end.to_usize()),
+            (0, scalar.len()),
+            "{source}"
+        );
+    }
+}
