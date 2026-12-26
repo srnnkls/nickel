@@ -12,6 +12,6 @@ error: contract broken by a value
   ┌─ [INPUTS_PATH]/errors/normal_array_merge_fail.ncl:3:28
   │
 3 │ { a = [1, 2] } & { a = [2, 3] }
-  │                            - evaluated to this expression
+  │                            ^ applied to this expression
   │
   = This equality contract was auto-generated from a merge operation on two arrays. Arrays can only be merged if they are equal.

@@ -499,9 +499,9 @@ mod extras {
 }
 
 #[test]
-fn equal_scalars_merge_to_the_position_of_the_left_one() {
-    for scalar in ["1", "\"a\"", "true", "null", "'Tag"] {
-        let source = format!("{scalar} & {scalar}");
+fn equal_scalars_and_arrays_merge_to_the_position_of_the_left_one() {
+    for operand in ["1", "\"a\"", "true", "null", "'Tag", "[]", "[1, [2]]"] {
+        let source = format!("{operand} & {operand}");
         let id = Files::empty().add("<test>", source.clone());
         let mut vm_ctxt = vm_ctxt();
         let value = grammar::TermParser::new()
@@ -511,7 +511,7 @@ fn equal_scalars_merge_to_the_position_of_the_left_one() {
         let span = merged.pos(&vm_ctxt.pos_table).into_opt().unwrap();
         assert_eq!(
             (span.start.to_usize(), span.end.to_usize()),
-            (0, scalar.len()),
+            (0, operand.len()),
             "{source}"
         );
     }

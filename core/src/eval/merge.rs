@@ -88,9 +88,9 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
         let pos1 = v1.pos_idx();
         let pos2 = v2.pos_idx();
         let pos_op_inh = pos_op.to_inherited();
-        // Two equal scalars merge to the left one, which was written somewhere: errors and tooling
-        // should point there rather than at the merge.
-        let pos_scalar = if pos1 == PosIdx::NONE {
+        // Two equal scalars or arrays merge to the left one, which was written somewhere: errors and
+        // tooling should point there rather than at the merge.
+        let pos_equal = if pos1 == PosIdx::NONE {
             pos_op_inh
         } else {
             pos1
@@ -104,14 +104,14 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
         let result = match (v1.content_ref(), v2.content_ref()) {
             // Merge is idempotent on basic terms
             (ValueContentRef::Null, ValueContentRef::Null) => {
-                Ok(NickelValue::null().with_pos_idx(pos_scalar))
+                Ok(NickelValue::null().with_pos_idx(pos_equal))
             }
             (ValueContentRef::Bool(b1), ValueContentRef::Bool(b2)) if b1 == b2 => {
-                Ok(NickelValue::bool_value(b1, pos_scalar))
+                Ok(NickelValue::bool_value(b1, pos_equal))
             }
             (ValueContentRef::Number(n1), ValueContentRef::Number(n2)) => {
                 if n1 == n2 {
-                    Ok(NickelValue::number(n1.clone(), pos_scalar))
+                    Ok(NickelValue::number(n1.clone(), pos_equal))
                 } else {
                     Err(Box::new(EvalErrorKind::MergeIncompatibleArgs {
                         left_arg: NickelValue::number(n1.clone(), pos1),
@@ -122,7 +122,7 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
             }
             (ValueContentRef::String(s1), ValueContentRef::String(s2)) => {
                 if s1 == s2 {
-                    Ok(NickelValue::string(s1, pos_scalar))
+                    Ok(NickelValue::string(s1, pos_equal))
                 } else {
                     Err(Box::new(EvalErrorKind::MergeIncompatibleArgs {
                         left_arg: NickelValue::string(s1, pos1),
@@ -153,7 +153,7 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
                             tag: tag2,
                             arg: None,
                         },
-                    ) if tag1 == tag2 => Ok(NickelValue::enum_tag(*tag1, pos_scalar)),
+                    ) if tag1 == tag2 => Ok(NickelValue::enum_tag(*tag1, pos_equal)),
                     (
                         EnumVariantData {
                             tag: tag1,
@@ -185,12 +185,9 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
             // merging function. For the time being, we still need to be idempotent: thus we rewrite
             // `array1 & array2` to `contract.Equal array1 array2`, so that we extend merge in the
             // minimum way such that it is idempotent.
-            (ValueContentRef::Array(_), ValueContentRef::Array(_)) => {
+            (ValueContentRef::Array(array1), ValueContentRef::Array(array2)) => {
                 use crate::{mk_app, stdlib, typ::TypeF};
                 use std::rc::Rc;
-
-                let v1 = v1.closurize(&mut self.context.cache, env1);
-                let v2 = v2.closurize(&mut self.context.cache, env2);
 
                 // We reconstruct the contract we apply later on just to fill the label. This will be
                 // printed out when reporting the error.
@@ -234,17 +231,38 @@ impl<'ctxt, R: ImportResolver, C: Cache> VirtualMachine<'ctxt, R, C> {
                 // We don't actually use `contract.Equal` directly, because `contract` could have been
                 // locally redefined. We rather use the internal `$stdlib_contract_equal`, which is
                 // exactly the same, but can't be shadowed.
-                let eq_contract = mk_app!(stdlib::internals::stdlib_contract_equal(), v1);
+                let equal = |constant, value| {
+                    mk_app!(
+                        mk_term::op2(
+                            BinaryOp::ContractApply,
+                            mk_app!(stdlib::internals::stdlib_contract_equal(), constant),
+                            NickelValue::label_posless(label.clone())
+                        ),
+                        value
+                    )
+                };
 
-                Ok(mk_app!(
-                    mk_term::op2(
-                        BinaryOp::ContractApply,
-                        eq_contract,
-                        NickelValue::label_posless(label)
-                    ),
-                    v2
-                )
-                .with_pos_idx(pos_op_inh))
+                // Applied to an array, the contract returns a generated one, without a position. We
+                // thus apply it to the elements, and to the arrays for the error on their lengths.
+                if array1.len() == array2.len() {
+                    let cache = &mut self.context.cache;
+                    let elements = array1
+                        .iter_with_pending_contracts(pos1)
+                        .zip(array2.iter_with_pending_contracts(pos2))
+                        .map(|(elem1, elem2)| {
+                            let elem1 = elem1.closurize(cache, env1.clone());
+                            let elem2 = elem2.closurize(cache, env2.clone());
+                            equal(elem1, elem2).closurize(cache, Environment::new())
+                        })
+                        .collect();
+
+                    Ok(NickelValue::array(elements, Vec::new(), pos_equal))
+                } else {
+                    let v1 = v1.closurize(&mut self.context.cache, env1);
+                    let v2 = v2.closurize(&mut self.context.cache, env2);
+
+                    Ok(equal(v1, v2).with_pos_idx(pos_op_inh))
+                }
             }
             // The empty record is the neutral element for merging. We treat this case specifically
             // for performance reasons: to avoid allocation, recomputation of fixpoint, etc.
